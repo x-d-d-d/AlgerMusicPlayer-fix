@@ -1,3 +1,38 @@
+> [!IMPORTANT]
+> **本仓库是基于开源项目 [AlgerMusicPlayer](https://github.com/algerkong/AlgerMusicPlayer)（作者：Alger，MIT License）v5.1.0 源码修改的非官方版本，不是上游官方仓库。**
+> 本仓库只针对「切歌卡顿 / 切歌后长时间无声」问题做了少量修复，其余功能与上游 v5.1.0 一致；最新版本、完整发布包与问题反馈请前往上游仓库。
+
+## 本仓库相对上游 v5.1.0 的修改
+
+### 问题背景
+
+在部分网络环境下切歌时会长时间卡住（上一首已停、下一首不响），定位到两类原因：
+
+1. **接口被风控**：`src/renderer/api/music.ts` 的 `getMusicUrl` 调用网易 `/song/url/v1` 时未指定加密方式，本地 API 默认走 eapi，被返回 `HTTP 400 / code -460（检测到您的网络环境存在风险）`，取不到地址后只能回退到 `unblock` 备用音源重试，耗时可达十几秒甚至失败。上游已在提交 [`a480bcf`](https://github.com/algerkong/AlgerMusicPlayer/commit/a480bcf) 修复（v5.1.0 尚未包含）。
+2. **缺少超时兜底**：封面取色、Howler 音频预加载、歌词/背景色加载均无超时，网络或 CDN 挂起时会无限等待。
+
+### 改动列表
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/renderer/api/music.ts` | `/song/url/v1` 请求增加 `crypto: 'weapi'`（对齐上游 `a480bcf`，规避 -460 风控） |
+| `src/renderer/utils/linearColor.ts` | `getImagePrimaryColor` 增加 2 秒超时，超时后清理图片请求 |
+| `src/renderer/services/preloadService.ts` | `_createSound`（Howler 预加载）增加 15 秒超时，超时后 `unload` |
+| `src/renderer/store/modules/playerCore.ts` | `handlePlayMusic` 中歌词/背景色最多等待 3 秒，超时用空数据继续取 URL 并播放 |
+
+### 实测对比（Windows）
+
+| 项目 | 上游 v5.1.0 | 本仓库修改版 |
+| --- | --- | --- |
+| `/song/url/v1` | 400 `-460` → 转 unblock 约 10 秒后失败 | 200，0.1~0.3 秒返回完整直链 |
+| 连续切歌 | 每首卡 10 秒以上 | 每首约 1.6~2 秒开始播放 |
+
+修改在 TypeScript 源码上完成；自行打包可参考上游方式：`npm install` 后执行 `npm run build:win`（或 `npm run dev` 开发调试）。
+
+---
+
+（以下为上游 README 原文）
+
 <h2 align="center">🎵 Alger Music Player</h2>
 <div align="center">
 <div align="center">
