@@ -49,7 +49,9 @@ export const getMusicUrl = async (id: number, isDownloaded: boolean = false) => 
     params: {
       id,
       level: settingStore.setData.musicQuality || 'higher',
-      encodeType: settingStore.setData.musicQuality == 'lossless' ? 'aac' : 'flac'
+      encodeType: settingStore.setData.musicQuality == 'lossless' ? 'aac' : 'flac',
+      // 强制走 weapi 加密，避免默认 eapi 指纹被网易云 -460 风控（对齐上游提交 a480bcf）
+      crypto: 'weapi'
     }
   });
 };
