@@ -273,20 +273,42 @@ export const usePlayerCoreStore = defineStore(
       const { loadLrc } = useLyrics();
       const { getSongDetail } = useSongDetail();
 
-      // 并行加载歌词和背景色
-      const [lyrics, { backgroundColor, primaryColor }] = await Promise.all([
-        (async () => {
-          if (music.lyric && music.lyric.lrcTimeArray.length > 0) {
-            return music.lyric;
-          }
-          return await loadLrc(music.id);
-        })(),
-        (async () => {
-          if (music.backgroundColor && music.primaryColor) {
-            return { backgroundColor: music.backgroundColor, primaryColor: music.primaryColor };
-          }
-          return await getImageLinearBackground(getImgUrl(music?.picUrl, '30y30'));
-        })()
+      // 并行加载歌词和背景色（最多等待 3 秒，次要数据不阻塞切歌）
+      const metaFallback: [
+        Awaited<ReturnType<typeof loadLrc>>,
+        Awaited<ReturnType<typeof getImageLinearBackground>>
+      ] = [
+        { lrcTimeArray: [], lrcArray: [], hasWordByWord: false } as unknown as Awaited<
+          ReturnType<typeof loadLrc>
+        >,
+        { backgroundColor: '', primaryColor: '' }
+      ];
+      const [lyrics, { backgroundColor, primaryColor }] = await Promise.race([
+        Promise.all([
+          (async () => {
+            if (music.lyric && music.lyric.lrcTimeArray.length > 0) {
+              return music.lyric;
+            }
+            return await loadLrc(music.id);
+          })(),
+          (async () => {
+            if (music.backgroundColor && music.primaryColor) {
+              return { backgroundColor: music.backgroundColor, primaryColor: music.primaryColor };
+            }
+            return await getImageLinearBackground(getImgUrl(music?.picUrl, '30y30'));
+          })()
+        ]) as Promise<
+          [
+            Awaited<ReturnType<typeof loadLrc>>,
+            Awaited<ReturnType<typeof getImageLinearBackground>>
+          ]
+        >,
+        new Promise<
+          [
+            Awaited<ReturnType<typeof loadLrc>>,
+            Awaited<ReturnType<typeof getImageLinearBackground>>
+          ]
+        >((resolve) => setTimeout(() => resolve(metaFallback), 3000))
       ]);
 
       // 在更新状态前再次验证请求

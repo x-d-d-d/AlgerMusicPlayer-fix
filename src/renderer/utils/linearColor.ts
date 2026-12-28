@@ -83,7 +83,16 @@ const getImagePrimaryColor = (imageSrc: string): Promise<string> => {
     img.crossOrigin = 'Anonymous';
     img.src = imageSrc;
 
+    // 图片加载可能因网络或 CDN 问题一直不返回，加 2 秒超时避免切歌被阻塞
+    const timer = setTimeout(() => {
+      img.onload = null;
+      img.onerror = null;
+      img.src = '';
+      reject(new Error('图片加载超时'));
+    }, 2000);
+
     img.onload = () => {
+      clearTimeout(timer);
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) {
@@ -100,7 +109,10 @@ const getImagePrimaryColor = (imageSrc: string): Promise<string> => {
       resolve(`rgb(${color.join(',')})`);
     };
 
-    img.onerror = () => reject(new Error('图片加载失败'));
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('图片加载失败'));
+    };
   });
 };
 

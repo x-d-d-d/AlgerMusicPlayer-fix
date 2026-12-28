@@ -94,14 +94,37 @@ class PreloadService {
 
   private _createSound(url: string): Promise<Howl> {
     return new Promise((resolve, reject) => {
-      const sound = new Howl({
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let sound: Howl | null = null;
+
+      const finish = (isOk: boolean, value: any) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (isOk) {
+          resolve(value as Howl);
+        } else {
+          try {
+            sound?.unload();
+          } catch {
+            // ignore
+          }
+          reject(value);
+        }
+      };
+
+      sound = new Howl({
         src: [url],
         html5: true,
         preload: true,
         autoplay: false,
-        onload: () => resolve(sound),
-        onloaderror: (_, err) => reject(err)
+        onload: () => finish(true, sound),
+        onloaderror: (_, err) => finish(false, err)
       });
+
+      // Howler 依赖 canplaythrough 事件，音频流卡住时可能永远不触发，加 15 秒超时兜底
+      timer = setTimeout(() => finish(false, new Error('音频加载超时')), 15000);
     });
   }
 
